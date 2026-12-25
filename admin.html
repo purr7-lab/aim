@@ -290,6 +290,9 @@ tbody tr{transition:background .2s,box-shadow .2s}
 tbody tr:hover{background:rgba(255,255,255,.035);box-shadow:inset 2px 0 0 var(--ac)}
 tbody tr:last-child td{border-bottom:0}
 td.nick{color:#fff;font-weight:600}
+.feed-nick{appearance:none;background:none;border:0;border-bottom:1px solid transparent;padding:0;
+  color:#fff;font:inherit;font-weight:600;cursor:pointer;text-align:left;transition:color .2s,border-color .2s}
+.feed-nick:hover,.feed-nick:focus-visible{color:var(--hi);border-bottom-color:var(--ac);outline:none}
 td.val{color:var(--tx);font-variant-numeric:tabular-nums}
 td.time{color:var(--tx3);font-size:12px;font-variant-numeric:tabular-nums}
 .pill-mode,.pill-rank,.pill-rec{display:inline-block;padding:3px 10px;font-size:11.5px;letter-spacing:.04em;white-space:nowrap;border-radius:2px}
@@ -2292,9 +2295,11 @@ function renderFeed(all) {
     if (/Победа|Grandmaster|Master/i.test(rk)) rkCls += ' top';
     else if (/Поражение|Bronze/i.test(rk)) rkCls += ' lose';
     if (/Победа/i.test(rk)) rkCls = 'pill-rank win';
-    return '<tr class="clickable" data-vid="'+esc(e.visitor_id || e.player_id || '')+'" title="Открыть досье посетителя">'+
+    const vid = e.visitor_id || e.player_id || e.ip || 'anon';
+    const nickText = cleanNick(e.nick) || fallbackNick(vid);
+    return '<tr class="clickable" data-vid="'+esc(vid)+'" title="Открыть досье посетителя">'+
       '<td class="time">'+fmtStamp(e.created_at)+'</td>'+
-      '<td class="nick">'+esc(cleanNick(e.nick) || fallbackNick(e.visitor_id || e.player_id))+'</td>'+
+      '<td class="nick"><button type="button" class="feed-nick" data-vid="'+esc(vid)+'" title="Досье: '+esc(nickText)+'">'+esc(nickText)+'</button></td>'+
       '<td><span class="pill-mode '+modeClass(cat)+'">'+esc(e.mode || cat)+'</span></td>'+
       '<td>'+esc(e.map_name || '—')+' <span style="color:var(--tx3)">/ '+esc(diffName(e.difficulty))+'</span></td>'+
       '<td class="val">'+score+rec+'</td>'+
@@ -2306,13 +2311,10 @@ function renderFeed(all) {
   }).join('');
 }
 $('feedBody').addEventListener('click', e => {
+  const btn = e.target.closest('.feed-nick');
   const row = e.target.closest('tr[data-vid]');
-  if (!row || !row.dataset.vid) return;
-  const id = row.dataset.vid;
-  Object.keys(visFilters).forEach(k => { visFilters[k] = ''; });
-  $('visSearch').value = '';
-  switchView('visitors');
-  openVisitor(id);
+  const id = (btn && btn.dataset.vid) || (row && row.dataset.vid);
+  if (id) openVisitor(id);
 });
 $('feedSearch').addEventListener('input', () => renderFeed(state.events.filter(inPeriod)));
 $('feedMode').addEventListener('change', () => renderFeed(state.events.filter(inPeriod)));
@@ -2843,5 +2845,5 @@ $('nav').addEventListener('click', e => {
 restoreAuth();
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f4a4253a1037f2',t:'MTc5ODE2ODEwNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f4a4253a1037f2',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f4af00fa3a8ec4',t:'MTc5ODE2ODU1MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f4af00fa3a8ec4',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>

@@ -878,7 +878,7 @@
     });
   }
 
-  /* ─────────────────────── UI: плашки, шторка блокировки, форма ─────────────────────── */
+  /* ─────────────────────── UI: MOTD, плашка бана, шторка блокировки ─────────────────────── */
   var lockDismissible = false;
   function ensureUI() {
     if (byId('purr7-motd')) return;
@@ -909,37 +909,7 @@
       '#purr7-lock .foot{margin-top:22px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);'+
       'font-size:11.5px;letter-spacing:.08em;color:#707580;display:flex;align-items:center;gap:10px}'+
       '#purr7-lock button{margin-top:18px;padding:10px 16px;border:1px solid rgba(255,184,0,.5);border-radius:2px;'+
-      'background:rgba(255,184,0,.14);color:#ffe066;font:600 13px "Jura",system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}'+
-      '#purr7-feedback-btn{position:fixed;right:14px;bottom:14px;z-index:2147482990;display:none;'+
-      'padding:7px 12px;background:rgba(20,22,28,.88);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12);'+
-      'border-left:2px solid #ffb800;border-radius:2px;color:#ffe066;cursor:pointer;'+
-      'font:600 11.5px "Jura",system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 8px 24px rgba(0,0,0,.45)}'+
-      '#purr7-feedback-btn:hover{border-color:#ffb800;box-shadow:0 0 18px -6px #ffb800}'+
-      '#purr7-fbmodal{position:fixed;inset:0;z-index:2147483002;display:none;align-items:center;justify-content:center;'+
-      'padding:20px;background:rgba(4,4,7,.72);backdrop-filter:blur(6px);font-family:"Jura",system-ui,sans-serif}'+
-      '#purr7-fbmodal.on{display:flex}'+
-      '#purr7-fbmodal .box{width:min(440px,100%);background:rgba(20,22,28,.96);border:1px solid rgba(255,255,255,.1);'+
-      'border-left:2px solid #ffb800;border-radius:2px;padding:26px;box-shadow:0 0 60px -18px #ffb800,0 24px 70px rgba(0,0,0,.7)}'+
-      '#purr7-fbmodal h3{font-size:18px;font-weight:500;letter-spacing:.1em;color:#fff;margin-bottom:6px}'+
-      '#purr7-fbmodal .hint{font-size:11.5px;color:#707580;line-height:1.5;margin-bottom:16px}'+
-      '#purr7-fbmodal .kinds{display:flex;gap:8px;margin-bottom:14px}'+
-      '#purr7-fbmodal .kinds button{flex:1;padding:9px;border:1px solid rgba(255,255,255,.1);border-radius:2px;'+
-      'background:rgba(255,255,255,.04);color:#a9adb7;font:600 12.5px "Jura",system-ui,sans-serif;cursor:pointer}'+
-      '#purr7-fbmodal .kinds button.on{color:#fff;background:rgba(255,184,0,.18);border-color:rgba(255,184,0,.6);box-shadow:0 0 16px -6px #ffb800}'+
-      '#purr7-fbmodal textarea{width:100%;min-height:110px;resize:vertical;padding:11px 12px;'+
-      'background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:2px;'+
-      'color:#fff;font:500 14px "Jura",system-ui,sans-serif}'+
-      '#purr7-fbmodal textarea:focus{border-color:#ffb800;outline:none}'+
-      '#purr7-fbmodal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}'+
-      '#purr7-fbmodal .acts button{padding:9px 16px;border:1px solid rgba(255,255,255,.14);border-radius:2px;'+
-      'background:rgba(255,255,255,.05);color:#a9adb7;font:600 12.5px "Jura",system-ui,sans-serif;cursor:pointer}'+
-      '#purr7-fbmodal .acts .send{background:#ffb800;border-color:#ffb800;color:#09090b}'+
-      '#purr7-fbmodal .meta{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);'+
-      'font-size:11px;color:#707580;line-height:1.5}'+
-      '#purr7-p7toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,10px);z-index:2147483003;'+
-      'display:none;padding:10px 16px;background:rgba(20,22,28,.94);border:1px solid rgba(255,184,0,.45);'+
-      'border-radius:2px;color:#ffe066;font:500 13px "Jura",system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.5)}'+
-      '#purr7-p7toast.on{display:block}';
+      'background:rgba(255,184,0,.14);color:#ffe066;font:600 13px "Jura",system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}';
     (document.head || document.documentElement).appendChild(st);
 
     var motd = document.createElement('div'); motd.id = 'purr7-motd';
@@ -955,24 +925,6 @@
     (document.body || document.documentElement).appendChild(lock);
     lock.querySelector('button').onclick = function () { if (lockDismissible) hideLock(); };
 
-    var fbBtn = document.createElement('button'); fbBtn.id = 'purr7-feedback-btn'; fbBtn.type = 'button';
-    fbBtn.textContent = 'Баг / Идея';
-    (document.body || document.documentElement).appendChild(fbBtn);
-
-    var fb = document.createElement('div'); fb.id = 'purr7-fbmodal';
-    fb.innerHTML = '<div class="box"><h3>БАГ / ИДЕЯ</h3><div class="hint">Сообщение уйдёт администрации PURR7 LAB вместе с техническими данными.</div>'+
-      '<div class="kinds"><button type="button" data-k="bug" class="on">Баг</button><button type="button" data-k="idea">Идея</button></div>'+
-      '<textarea maxlength="1200" placeholder="Опишите проблему или предложение…"></textarea>'+
-      '<div class="meta"></div><div class="acts"><button type="button" data-a="cancel">Отмена</button><button type="button" class="send" data-a="send">Отправить</button></div></div>';
-    (document.body || document.documentElement).appendChild(fb);
-
-    var toastEl = document.createElement('div'); toastEl.id = 'purr7-p7toast';
-    (document.body || document.documentElement).appendChild(toastEl);
-  }
-  function p7Toast(text) {
-    var t = byId('purr7-p7toast'); if (!t) return;
-    t.textContent = text; t.classList.add('on');
-    clearTimeout(t._timer); t._timer = setTimeout(function () { t.classList.remove('on'); }, 3200);
   }
   function showLock(title, body, color, dismissible) {
     var l = byId('purr7-lock'); if (!l) return;
@@ -985,12 +937,10 @@
     l.querySelector('button').style.display = dismissible ? 'inline-block' : 'none';
     l.classList.add('on');
     document.body.style.overflow = 'hidden';
-    updateFbVisibility();
   }
   function hideLock() {
     var l = byId('purr7-lock'); if (l) l.classList.remove('on');
     document.body.style.overflow = '';
-    updateFbVisibility();
   }
   function lockActive() { var l = byId('purr7-lock'); return !!(l && l.classList.contains('on') && !lockDismissible); }
 
@@ -1130,54 +1080,6 @@
     requestAnimationFrame(loop);
   }
 
-  /* ────────────────── мини-кнопка «Баг / Идея» ────────────────── */
-  function updateFbVisibility() {
-    var btn = byId('purr7-feedback-btn'); if (!btn) return;
-    var hide = !!(document.pointerLockElement || document.hidden || lockActive() ||
-      (blocked && currentBan && currentBan.scope === 'full') ||
-      (currentCfg && currentCfg.modes && currentCfg.modes.site === false));
-    btn.style.display = hide ? 'none' : 'block';
-    if (hide) {
-      var m = byId('purr7-fbmodal'); if (m) m.classList.remove('on');
-    }
-  }
-  function initFeedback() {
-    var btn = byId('purr7-feedback-btn'), modal = byId('purr7-fbmodal');
-    if (!btn || !modal) return;
-    var kind = 'bug';
-    var box = modal.querySelector('.box');
-    var ta = box.querySelector('textarea');
-    var metaEl = box.querySelector('.meta');
-    function refreshMeta() {
-      metaEl.textContent = 'Авто: ' + currentModeName() + ' · ' + br.name + (br.version ? ' ' + br.version : '') +
-        ' · ' + gpu.slice(0, 44) + ' · ' + (fpsAvg ? Math.round(fpsAvg) + ' FPS' : 'FPS…') +
-        ' · ID ' + deviceHash;
-    }
-    box.querySelectorAll('.kinds button').forEach(function (b) {
-      b.onclick = function () {
-        kind = b.dataset.k;
-        box.querySelectorAll('.kinds button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      };
-    });
-    btn.onclick = function () { refreshMeta(); modal.classList.add('on'); ta.focus(); };
-    box.querySelector('[data-a="cancel"]').onclick = function () { modal.classList.remove('on'); };
-    box.querySelector('[data-a="send"]').onclick = function () {
-      var msg = clean(ta.value, 1200);
-      if (!msg) { ta.focus(); return; }
-      postReport(Object.assign(reportContext(), { kind: kind, message: msg })).then(function (ok) {
-        modal.classList.remove('on'); ta.value = '';
-        p7Toast(ok ? 'Сообщение отправлено администрации' : 'Сохранено локально — отправим при подключении');
-      });
-    };
-    modal.onclick = function (e) { if (e.target === modal) modal.classList.remove('on'); };
-    addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && modal.classList.contains('on')) modal.classList.remove('on');
-    });
-    document.addEventListener('pointerlockchange', updateFbVisibility);
-    document.addEventListener('visibilitychange', updateFbVisibility);
-    updateFbVisibility();
-  }
-
   /* защита ввода, пока активен полный экран блокировки */
   addEventListener('keydown', function (e) { if (lockActive()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   addEventListener('pointerdown', function (e) { if (lockActive()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
@@ -1186,7 +1088,6 @@
     ensureUI();
     initFps();
     initErrors();
-    initFeedback();
     checkAccess(false);
     loadConfig(false);
     addEventListener('online', function () { checkAccess(true); loadConfig(true); flushReports(); });
