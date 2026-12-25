@@ -403,6 +403,12 @@ td.time{color:var(--tx3);font-size:12px;font-variant-numeric:tabular-nums}
 tbody tr.clickable{cursor:pointer}
 .vis-id{color:#fff;font-weight:600;font-size:13px}
 .vis-id small{display:block;color:var(--tx3);font-weight:500;font-size:11px;margin-top:2px}
+.vis-id code.vis-uid{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--tx2);font-weight:500;letter-spacing:.01em;white-space:nowrap}
+.vis-nick{display:inline-block;color:var(--hi);font-weight:700;font-size:12px;background:rgba(255,184,0,.12);border:1px solid rgba(255,184,0,.32);border-radius:2px;padding:1px 6px;margin-right:5px;white-space:nowrap}
+.drw-nicks{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.drw-nick-chip{font-size:12px;padding:4px 9px;border:1px solid rgba(255,255,255,.1);border-radius:2px;background:rgba(255,255,255,.035);color:var(--tx)}
+.drw-nick-chip.on{border-color:rgba(255,184,0,.45);background:rgba(255,184,0,.13);color:var(--hi);font-weight:600}
+.drw-nick-chip small{color:var(--tx3);margin-left:6px;font-size:10.5px}
 .vis-status{display:inline-block;padding:4px 11px;font-size:11.5px;letter-spacing:.04em;white-space:nowrap;border-radius:2px}
 .vis-status.new{background:rgba(0,243,255,.13);color:var(--cy)}
 .vis-status.return{background:rgba(255,184,0,.14);color:var(--hi)}
@@ -886,7 +892,7 @@ tbody tr.clickable{cursor:pointer}
         <div class="feed-tools">
           <div class="search-wrap">
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
-            <input class="input" id="visSearch" placeholder="IP, ник, страна, город, ISP, браузер…">
+            <input class="input" id="visSearch" placeholder="Ник, visitor_id, IP, страна, город, ISP…">
           </div>
           <select class="select" id="visSource" aria-label="Источник перехода"></select>
         </div>
@@ -1500,10 +1506,14 @@ function demoEvents() {
     const daysAgo = Math.floor(Math.pow(r(), 1.6) * 14);
     const ts = now - daysAgo * 864e5 - Math.floor(r() * 864e5 * (daysAgo === 0 ? 0.5 : 1));
     const created_at = new Date(Math.min(now - 1000, ts)).toISOString();
-    const pid = 'demo-v-' + (profiles.indexOf(p) + 1);
+    const pidx = profiles.indexOf(p) + 1;
+    const pid = 'demo-v-' + pidx;
+    const prevNick = ({ 1:'Agent_4821', 6:'Pilot_7392' })[pidx];
+    const usePrev = prevNick && daysAgo > 3;
     const base = {
       created_at, visitor_id: pid, player_id: pid, visit_count: 1 + Math.floor(r()*3),
-      session_id: 'demo-s-' + (i + 1), nick: p[0],
+      session_id: 'demo-s-' + (i + 1), nick: usePrev ? prevNick : p[0],
+      nick_history: usePrev ? [prevNick, p[0]] : [p[0]],
       ip: p[1], country: p[2], country_code: p[3], country_flag: flag(p[3]),
       city: p[4], region: p[5], isp: p[6], org: p[6],
       browser: p[7], browser_version: p[8], os: p[9], os_version: p[10], device: p[11],
@@ -1992,6 +2002,31 @@ function statusText(v) {
   const k = Math.max(0, v.visits - 1);
   return k === 0 ? 'Новый' : 'Вернулся ' + k + ' ' + plural(k, 'раз', 'раза', 'раз');
 }
+function fallbackNick(id) {
+  const P = ['Agent','Pilot','Ranger','Hunter','Vortex','Phantom','Nova','Vector','Cipher','Falcon','Spectre','Striker'];
+  let h = 2166136261;
+  const s1 = 'nick|' + String(id || '');
+  for (let i = 0; i < s1.length; i++) { h ^= s1.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  const num = (parseInt(('00000000' + h.toString(16)).slice(-8).slice(0,5), 16) % 90000) + 10000;
+  let h2 = 2166136261;
+  const s2 = 'prefix|' + String(id || '');
+  for (let i = 0; i < s2.length; i++) { h2 ^= s2.charCodeAt(i); h2 = Math.imul(h2, 16777619) >>> 0; }
+  return P[h2 % P.length] + '_' + num;
+}
+function cleanNick(n) {
+  const s = String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, 24);
+  return s && s !== 'Игрок' && !/^(Guest|Гость)/i.test(s) ? s : '';
+}
+function visitorNickHistory(evs) {
+  const seen = new Map();
+  evs.slice().sort((a,b) => String(a.created_at).localeCompare(String(b.created_at))).forEach(e => {
+    const ts = String(e.created_at || '');
+    const add = n => { const c = cleanNick(n); if (c && !seen.has(c)) seen.set(c, ts); };
+    if (Array.isArray(e.nick_history)) e.nick_history.forEach(add);
+    add(e.nick);
+  });
+  return [...seen].map(([nick, ts]) => ({ nick, ts }));
+}
 function buildVisitors(events) {
   const map = new Map();
   const asc = [...events].sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)));
@@ -2009,8 +2044,12 @@ function buildVisitors(events) {
     results.forEach(e => { const m = e.mode || catOf(e); modes[m] = (modes[m] || 0) + 1; });
     const fav = Object.entries(modes).sort((a,b) => b[1] - a[1])[0];
     const maxVisit = Math.max(0, ...evs.map(e => Number(e.visit_count) || 1));
+    const nickHistory = visitorNickHistory(evs);
+    const curNick = cleanNick(last.nick) || (nickHistory.length ? nickHistory[nickHistory.length - 1].nick : fallbackNick(id));
+    if (!nickHistory.some(x => x.nick === curNick)) nickHistory.push({ nick: curNick, ts: String(last.created_at || '') });
     out.push(Object.assign({}, last, {
-      id, first, recent: last, count: evs.length, sessions: sess.size,
+      id, nick: curNick, nickHistory,
+      first, recent: last, count: evs.length, sessions: sess.size,
       visits: Math.max(sess.size, maxVisit), games: results.length,
       favMode: fav ? fav[0] : '—', favCount: fav ? fav[1] : 0,
       isNew: sess.size <= 1,
@@ -2053,8 +2092,8 @@ function renderVisitors() {
     if (bf && v.browser !== bf) return false;
     if (df && v.device !== df) return false;
     if (q) {
-      const hay = [v.id, v.nick, v.ip, v.country, v.city, v.region, v.isp, v.browser, v.os,
-        v.screen, v.source, v.ua, v.referrer].join(' ').toLowerCase();
+      const hay = [v.id, v.nick, ...(v.nickHistory || []).map(x => x.nick), v.ip, v.country, v.city,
+        v.region, v.isp, v.browser, v.os, v.screen, v.source, v.ua, v.referrer].join(' ').toLowerCase();
       if (hay.indexOf(q) < 0) return false;
     }
     return true;
@@ -2069,7 +2108,7 @@ function renderVisitors() {
     return;
   }
   $('visBody').innerHTML = list.map(v => '<tr class="clickable" data-vid="'+esc(v.id)+'">'+
-    '<td><span class="vis-id">'+esc(v.nick || v.id.slice(0,8))+'<small>'+esc(String(v.id).slice(0,13))+'… · '+v.games+' игр</small></span></td>'+
+    '<td><span class="vis-id"><code class="vis-uid">'+esc(v.id)+'</code><small><span class="vis-nick">'+esc(v.nick)+'</span>'+v.games+' игр</small></span></td>'+
     '<td class="val">'+esc(v.ip || '—')+'</td>'+
     '<td>'+(v.country_flag||flag(v.country_code||''))+' '+esc(v.country||'—')+'<span style="color:var(--tx3)"> / '+esc(v.city||'—')+'</span></td>'+
     '<td>'+esc(v.isp || '—')+'</td>'+
@@ -2134,7 +2173,14 @@ function openVisitor(id) {
   const fullOs = [v.os, v.os_version].filter(Boolean).join(' ');
   const utm = [v.utm_source && 'source=' + v.utm_source, v.utm_medium && 'medium=' + v.utm_medium, v.utm_campaign && 'campaign=' + v.utm_campaign].filter(Boolean).join(' · ');
   state.drawerVisitorId = v.id;
+  const nickList = (v.nickHistory && v.nickHistory.length) ? v.nickHistory : [{ nick: v.nick, ts: v.recent.created_at }];
+  const nicksHTML = nickList.slice().reverse().map((x, i) =>
+    '<span class="drw-nick-chip'+(i === 0 ? ' on' : '')+'">'+esc(x.nick)+
+    (x.ts ? '<small>'+fmtStamp(x.ts)+'</small>' : '')+'</span>').join('');
   let html = '<div class="drw-ban-box" id="drwBanBox">'+banBoxHTML(v)+'</div>'+
+    '<div class="drw-sec">НИКНЕЙМ ПОСЕТИТЕЛЯ</div>'+
+    '<div class="drw-grid">'+drwItem('ТЕКУЩИЙ НИК', v.nick)+drwItem('VISITOR ID', v.id)+'</div>'+
+    '<div class="drw-nicks">'+nicksHTML+'</div>'+
     '<div class="drw-sec">СВОДКА</div><div class="drw-grid">'+
     drwItem('СТАТУС', statusText(v)) +
     drwItem('ВИЗИТОВ / СЕССИЙ', v.visits + ' / ' + v.sessions) +
@@ -2196,7 +2242,7 @@ function openVisitor(id) {
   }).join('');
   html += '</div>';
   openDrawer('ПРОФИЛЬ ПОСЕТИТЕЛЯ',
-    (v.country_flag||flag(v.country_code||'')) + ' ' + (v.nick || v.id.slice(0,8)) + (v.city ? ' · ' + v.city : ''),
+    (v.country_flag||flag(v.country_code||'')) + ' ' + v.nick + (v.city ? ' · ' + v.city : ''),
     html, false);
 }
 $('visBody').addEventListener('click', e => {
@@ -2221,7 +2267,8 @@ function renderFeed(all) {
     if (mf && catOf(e) !== mf) return false;
     if (onlyRec && !(e.meta && e.meta.is_record) && !/Новый рекорд|Первый/i.test(e.detail || '')) return false;
     if (q) {
-      const hay = [e.nick,e.mode,e.map_name,e.category,e.detail,e.rank].join(' ').toLowerCase();
+      const hay = [e.nick, e.visitor_id, ...(Array.isArray(e.nick_history) ? e.nick_history : []),
+        e.mode,e.map_name,e.category,e.detail,e.rank].join(' ').toLowerCase();
       if (hay.indexOf(q) < 0) return false;
     }
     return true;
@@ -2245,9 +2292,9 @@ function renderFeed(all) {
     if (/Победа|Grandmaster|Master/i.test(rk)) rkCls += ' top';
     else if (/Поражение|Bronze/i.test(rk)) rkCls += ' lose';
     if (/Победа/i.test(rk)) rkCls = 'pill-rank win';
-    return '<tr>'+
+    return '<tr class="clickable" data-vid="'+esc(e.visitor_id || e.player_id || '')+'" title="Открыть досье посетителя">'+
       '<td class="time">'+fmtStamp(e.created_at)+'</td>'+
-      '<td class="nick">'+esc(e.nick || 'Игрок')+'</td>'+
+      '<td class="nick">'+esc(cleanNick(e.nick) || fallbackNick(e.visitor_id || e.player_id))+'</td>'+
       '<td><span class="pill-mode '+modeClass(cat)+'">'+esc(e.mode || cat)+'</span></td>'+
       '<td>'+esc(e.map_name || '—')+' <span style="color:var(--tx3)">/ '+esc(diffName(e.difficulty))+'</span></td>'+
       '<td class="val">'+score+rec+'</td>'+
@@ -2258,6 +2305,15 @@ function renderFeed(all) {
     '</tr>';
   }).join('');
 }
+$('feedBody').addEventListener('click', e => {
+  const row = e.target.closest('tr[data-vid]');
+  if (!row || !row.dataset.vid) return;
+  const id = row.dataset.vid;
+  Object.keys(visFilters).forEach(k => { visFilters[k] = ''; });
+  $('visSearch').value = '';
+  switchView('visitors');
+  openVisitor(id);
+});
 $('feedSearch').addEventListener('input', () => renderFeed(state.events.filter(inPeriod)));
 $('feedMode').addEventListener('change', () => renderFeed(state.events.filter(inPeriod)));
 $('feedRec').addEventListener('click', () => {
@@ -2786,6 +2842,6 @@ $('nav').addEventListener('click', e => {
 
 restoreAuth();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f3e003ffbf3677',t:'MTc5ODE2MDA3Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f3e003ffbf3677',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f4a4253a1037f2',t:'MTc5ODE2ODEwNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f4a4253a1037f2',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>

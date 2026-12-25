@@ -93,6 +93,8 @@
   var GEOKEY = 'purr7.analytics.geo';
   var FPKEY = 'purr7.analytics.device_fp';
   var REPKEY = 'purr7.analytics.reports';
+  var NICKKEY = 'purr7.analytics.nick';
+  var NICKHISTKEY = 'purr7.analytics.nick_history';
   var CTRLKEY = 'purr7.analytics.control';
   var blocked = false, duelsBanned = false, currentBan = null, currentCfg = null;
   var lastControlAt = 0, fpsAvg = 0, fpsMin = 0, fpsFrames = 0, fpsStamp = Date.now();
@@ -146,6 +148,53 @@
   var visitCount = (parseInt(lsGet(VISITS_KEY, 0), 10) || 0) + 1;
   lsSet(VISITS_KEY, visitCount);
   var sessionId = randId();
+
+  /* ─────────────── читаемый уникальный никнейм на основе visitor_id ─────────────── */
+  var NICK_PREFIXES = ['Agent', 'Pilot', 'Ranger', 'Hunter', 'Vortex', 'Phantom',
+    'Nova', 'Vector', 'Cipher', 'Falcon', 'Spectre', 'Striker'];
+  function autoNickOf(id) {
+    var h = hash32('nick|' + id);
+    var num = (parseInt(h.slice(0, 5), 16) % 90000) + 10000;
+    var pi = parseInt(hash32('prefix|' + id).slice(0, 4), 16) % NICK_PREFIXES.length;
+    return NICK_PREFIXES[pi] + '_' + num;
+  }
+  function parseStoredStr(raw) {
+    if (raw == null) return '';
+    try { var v = JSON.parse(raw); return typeof v === 'string' ? v : String(raw); }
+    catch (e) { return String(raw); }
+  }
+  var autoNickValue = autoNickOf(visitorId);
+  var currentNick = clean(lsGet(NICKKEY, ''), 24) || autoNickValue;
+  var nickHistory = lsGet(NICKHISTKEY, []);
+  nickHistory = Array.isArray(nickHistory) ? nickHistory.filter(function (x) { return typeof x === 'string'; }).slice(-30) : [];
+  function rememberNick(nick) {
+    if (nickHistory[nickHistory.length - 1] !== nick) {
+      nickHistory.push(nick);
+      if (nickHistory.length > 30) nickHistory = nickHistory.slice(-30);
+      lsSet(NICKHISTKEY, nickHistory);
+    }
+  }
+  if (!nickHistory.length) rememberNick(currentNick);
+  function readGameNick() {
+    var raw = '';
+    try { raw = localStorage.getItem('aimrange.nick'); } catch (e) {}
+    return clean(parseStoredStr(raw), 24);
+  }
+  function syncNick() {
+    var own = readGameNick();
+    var next = clean(own || lsGet(NICKKEY, ''), 24) || autoNickValue;
+    if (next !== currentNick) {
+      currentNick = next;
+      lsSet(NICKKEY, next);
+      rememberNick(next);
+    }
+    if (typeof profile !== 'undefined' && profile) {
+      profile.nick = currentNick;
+      profile.nick_history = nickHistory.slice(-20);
+    }
+    return currentNick;
+  }
+  lsSet(NICKKEY, currentNick);
 
   /* ──────────────────────── браузер, ОС, железо ───────────────────────── */
   function browserInfo() {
@@ -306,6 +355,8 @@
   var profile = {
     visitor_id: visitorId,
     player_id: visitorId,
+    nick: currentNick,
+    nick_history: nickHistory.slice(-20),
     visit_count: visitCount,
     browser: br.name,
     browser_version: br.version || null,
@@ -458,6 +509,20 @@
     });
   }
 
+  syncNick();
+  safe(function () {
+    document.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'd-nick') syncNick();
+    }, true);
+    document.addEventListener('blur', function (e) {
+      if (e.target && e.target.id === 'd-nick') syncNick();
+    }, true);
+    addEventListener('storage', function (e) {
+      if (e.key === 'aimrange.nick' || e.key === NICKKEY) syncNick();
+    });
+    setInterval(syncNick, 1200);
+  });
+
   safe(function () {
     setInterval(function () { flush(false); }, OPT.FLUSH_MS);
     addEventListener('online', function () { flush(false); });
@@ -532,12 +597,7 @@
     return null;
   }
   function playerNick() {
-    var n = '';
-    try { n = localStorage.getItem('aimrange.nick') || ''; } catch (e) {}
-    var el = byId('d-n0') || byId('dr-a');
-    if (!n && el && el.textContent) n = el.textContent.trim();
-    n = clean(n, 24);
-    return n || ('Guest-' + visitorId.slice(0, 4).toUpperCase());
+    return syncNick();
   }
   function configInfo() {
     var S = lex('S'), MODES = lex('MODES'), SIZES = lex('SIZES'), RUN_DIFFS = lex('RUN_DIFFS'), SURF_DIFFS = lex('SURF_DIFFS');
@@ -1139,7 +1199,9 @@
     config: { projectId: FIREBASE_CONFIG.projectId },
     flush: function () { flush(false); },
     queueSize: function () { return queue().length; },
-    profile: function () { return Object.assign({}, profile); },
+    profile: function () { return Object.assign({}, profile, { nick: syncNick(), nick_history: nickHistory.slice() }); },
+    nick: function () { return syncNick(); },
+    nickHistory: function () { return nickHistory.slice(); },
     track: function (type, data) { enqueue(type || 'custom', data); },
     gpu: gpu,
     device_hash: deviceHash,
